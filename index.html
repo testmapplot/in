@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plot Register — Mauja Boundary Mapper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  :root{
+    --paper:#EDE6D6;
+    --paper-dark:#E2D9C4;
+    --ink:#1D2B3A;
+    --ink-soft:#4A5A6A;
+    --seal:#8B3A2F;
+    --seal-dark:#6E2C23;
+    --brass:#B08D3E;
+    --survey-green:#2F4F3D;
+    --line: rgba(29,43,58,0.16);
+    --line-strong: rgba(29,43,58,0.3);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--paper);
+    background-image:
+      radial-gradient(rgba(29,43,58,0.035) 1px, transparent 1px);
+    background-size: 22px 22px;
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+  .display{ font-family:'Zilla Slab', serif; }
+
+  header{
+    padding: 28px 32px 20px;
+    border-bottom: 2px solid var(--ink);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  header .title-block .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--seal);
+    font-weight:600;
+  }
+  header h1{
+    font-family:'Zilla Slab', serif;
+    font-size: 30px;
+    font-weight:700;
+    margin: 4px 0 0;
+    letter-spacing:-0.01em;
+  }
+  header .reg-no{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    text-align:right;
+  }
+  header .provider-tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--survey-green);
+    border:1px solid var(--survey-green);
+    border-radius:2px;
+    padding:2px 6px;
+    margin-left:8px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 340px 1fr;
+    gap:0;
+    min-height: calc(100vh - 96px);
+  }
+  @media (max-width: 860px){
+    .layout{ grid-template-columns: 1fr; }
+  }
+
+  .panel{
+    padding: 24px;
+    border-right: 1px solid var(--line-strong);
+    background: var(--paper-dark);
+  }
+  @media (max-width: 860px){
+    .panel{ border-right:none; border-bottom:1px solid var(--line-strong); }
+  }
+
+  .section-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin: 0 0 10px;
+    padding-bottom:6px;
+    border-bottom:1px dashed var(--line-strong);
+  }
+
+  .field{ margin-bottom:14px; }
+  .field label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink-soft);
+    margin-bottom:4px;
+  }
+  .field input, .field select{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid var(--line-strong);
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    font-size:14px;
+    border-radius:2px;
+  }
+  .field input:focus, .field select:focus{
+    outline:2px solid var(--brass);
+    outline-offset:1px;
+  }
+  .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  .btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    padding:10px 14px;
+    border:1px solid var(--ink);
+    background:transparent;
+    color:var(--ink);
+    cursor:pointer;
+    border-radius:2px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn:hover{ background:var(--ink); color:var(--paper); }
+  .btn:focus-visible{ outline:2px solid var(--brass); outline-offset:2px; }
+  .btn-primary{ background:var(--survey-green); border-color:var(--survey-green); color:var(--paper); }
+  .btn-primary:hover{ background:#243d30; }
+  .btn-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  .btn:disabled:hover{ background:transparent; color:var(--ink); }
+
+  .instructions{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    line-height:1.5;
+    background: rgba(176,141,62,0.12);
+    border-left: 3px solid var(--brass);
+    padding: 10px 12px;
+    margin-top: 16px;
+  }
+  .instructions b{ color:var(--ink); }
+
+  .vertex-count{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-top:8px;
+  }
+
+  .map-wrap{ position:relative; min-height: 420px; }
+  #map{ width:100%; height:100%; min-height:420px; background:#dcd6c4; }
+  .leaflet-container{ font-family:'Inter', sans-serif; }
+  .leaflet-control-layers{
+    background: var(--paper) !important;
+    border: 1px solid var(--line-strong) !important;
+    border-radius: 2px !important;
+    box-shadow: 0 2px 6px rgba(29,43,58,0.2) !important;
+    padding: 8px 10px !important;
+    font-size: 13px;
+    color: var(--ink);
+    margin-top: 64px !important;
+  }
+  .leaflet-control-layers-base label{
+    padding: 3px 0;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .leaflet-control-layers-base span{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .leaflet-control-layers-toggle{ filter: sepia(0.3); }
+
+  .search-bar{
+    position:absolute; top:14px; left:14px; right:14px;
+    z-index:1000;
+    display:flex; gap:8px;
+  }
+  .search-bar input{
+    flex:1;
+    padding:11px 14px;
+    border:1px solid var(--line-strong);
+    background:var(--paper);
+    font-family:'Inter', sans-serif;
+    font-size:14px;
+    border-radius:2px;
+    box-shadow: 0 2px 6px rgba(29,43,58,0.15);
+  }
+  .search-bar .btn{ background:var(--paper); box-shadow: 0 2px 6px rgba(29,43,58,0.15); }
+  .search-results{
+    position:absolute;
+    top:48px; left:0; right:0;
+    background:var(--paper);
+    border:1px solid var(--line-strong);
+    border-radius:2px;
+    box-shadow: 0 4px 10px rgba(29,43,58,0.2);
+    max-height:180px;
+    overflow-y:auto;
+    display:none;
+  }
+  .search-results div{
+    padding:8px 12px;
+    font-size:13px;
+    cursor:pointer;
+    border-bottom:1px solid var(--line);
+  }
+  .search-results div:hover{ background: rgba(176,141,62,0.15); }
+
+  .stats-strip{
+    border-top: 2px solid var(--ink);
+    background: var(--paper-dark);
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 24px;
+    align-items:start;
+  }
+  @media (max-width: 860px){
+    .stats-strip{ grid-template-columns: 1fr; }
+  }
+
+  .seal-badge{
+    width: 108px; height:108px;
+    border-radius:50%;
+    border: 3px double var(--seal);
+    color: var(--seal);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    transform: rotate(-6deg);
+    transition: transform 0.4s cubic-bezier(.2,1.4,.4,1), opacity 0.3s;
+    opacity: 0.35;
+    flex-shrink:0;
+  }
+  .seal-badge.active{ opacity:1; transform: rotate(-6deg) scale(1.04); }
+  .seal-badge .seal-top{ font-family:'IBM Plex Mono', monospace; font-size:9px; letter-spacing:0.1em; text-transform:uppercase; }
+  .seal-badge .seal-mid{ font-family:'Zilla Slab', serif; font-weight:700; font-size:19px; line-height:1.1; margin:2px 0; }
+  .seal-badge .seal-bottom{ font-family:'IBM Plex Mono', monospace; font-size:8px; letter-spacing:0.08em; }
+
+  .stat-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px,1fr));
+    gap: 16px;
+  }
+  .stat{ border-left: 2px solid var(--line-strong); padding-left:10px; }
+  .stat .k{ font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-soft); font-weight:600; }
+  .stat .v{ font-family:'IBM Plex Mono', monospace; font-size:17px; margin-top:2px; }
+
+  .sides-list{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    max-width:220px;
+  }
+  .sides-list .side-row{ display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px dotted var(--line); }
+  .sides-list .title{ font-weight:600; color:var(--ink); margin-bottom:6px; text-transform:uppercase; font-size:11px; letter-spacing:0.08em; }
+
+  .divider-icon{
+    display:inline-block;
+    width:22px; height:22px;
+    border:2px solid var(--ink);
+    border-radius:50%;
+    color:var(--ink);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    line-height:18px;
+    text-align:center;
+  }
+
+  ::selection{ background: var(--brass); color:var(--paper); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <div class="eyebrow">Land Record Utility</div>
+    <h1>Plot Register &amp; Boundary Mapper <span class="provider-tag">OpenStreetMap · test mode</span></h1>
+  </div>
+  <div class="reg-no" id="regNo">FORM NO. — / DRAFT</div>
+</header>
+
+<div class="layout">
+  <div class="panel">
+    <div class="section-label">Plot Details</div>
+
+    <div class="field">
+      <label for="f-state">State</label>
+      <input id="f-state" value="Bihar" />
+    </div>
+    <div class="two-col">
+      <div class="field">
+        <label for="f-district">District</label>
+        <input id="f-district" placeholder="e.g. Bhojpur" />
+      </div>
+      <div class="field">
+        <label for="f-mauja">Mauja / Village</label>
+        <input id="f-mauja" placeholder="e.g. Arrah" />
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="field">
+        <label for="f-khata">Khata No.</label>
+        <input id="f-khata" placeholder="e.g. 142" />
+      </div>
+      <div class="field">
+        <label for="f-khasra">Khasra / Plot No.</label>
+        <input id="f-khasra" placeholder="e.g. 0567" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-owner">Owner name (optional)</label>
+      <input id="f-owner" placeholder="e.g. Ram Prasad Singh" />
+    </div>
+
+    <div class="section-label" style="margin-top:22px;">Show Field</div>
+    <button class="btn btn-primary" id="btn-auto-show" style="width:100%;">Show Field on Map</button>
+    <div id="autoShowStatus" style="font-size:12px; color:var(--ink-soft); margin-top:6px;"></div>
+
+    <div class="instructions">
+      <b>Demo mode:</b> this generates a consistent field shape for the mauja + plot number you enter — the same plot number always draws the same field. It isn't pulled from official Bihar land records (that data isn't publicly queryable), so treat it as a working demo, not a real boundary.
+    </div>
+
+    <div class="section-label" style="margin-top:22px;">Or Trace Manually</div>
+    <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 10px;">
+      Click each corner of the plot on the map in order, then close the loop.
+    </p>
+    <div class="btn-row">
+      <button class="btn" id="btn-undo" disabled>Undo Point</button>
+      <button class="btn" id="btn-clear" disabled>Clear</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="btn-close" disabled>Close Boundary</button>
+    </div>
+    <div class="vertex-count" id="vertexCount">0 corners marked</div>
+  </div>
+
+  <div class="map-wrap">
+    <div class="search-bar">
+      <input id="locateInput" placeholder="Search mauja / village / town..." autocomplete="off" />
+      <button class="btn" id="btn-locate">Locate</button>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<div class="stats-strip">
+  <div class="seal-badge" id="sealBadge">
+    <div class="seal-top">Survey</div>
+    <div class="seal-mid" id="sealArea">—</div>
+    <div class="seal-bottom">decimal</div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="k">Area (sq. m)</div><div class="v" id="statSqm">—</div></div>
+    <div class="stat"><div class="k">Area (acre)</div><div class="v" id="statAcre">—</div></div>
+    <div class="stat"><div class="k">Area (decimal)</div><div class="v" id="statDecimal">—</div></div>
+    <div class="stat"><div class="k">Area (hectare)</div><div class="v" id="statHectare">—</div></div>
+    <div class="stat"><div class="k">Perimeter (m)</div><div class="v" id="statPerimeter">—</div></div>
+  </div>
+
+  <div class="sides-list">
+    <div class="title">Side Lengths</div>
+    <div id="sidesOutput">No boundary drawn yet.</div>
+    <div style="margin-top:10px; font-size:10.5px; color:var(--ink-soft); font-style:italic;">Simulated boundary for demo purposes — not an official record.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  // ---- State ----
+  let map, polygon, path = [], markers = [];
+  let closed = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function updateRegNo(){
+    const khata = $('f-khata').value.trim();
+    const khasra = $('f-khasra').value.trim();
+    const mauja = $('f-mauja').value.trim();
+    let parts = [];
+    if(mauja) parts.push(mauja);
+    if(khata) parts.push('Khata ' + khata);
+    if(khasra) parts.push('Plot ' + khasra);
+    $('regNo').textContent = parts.length ? parts.join(' · ').toUpperCase() : 'FORM NO. — / DRAFT';
+  }
+  ['f-state','f-district','f-mauja','f-khata','f-khasra','f-owner'].forEach(id=>{
+    $(id).addEventListener('input', updateRegNo);
+  });
+
+  // ---- Map init (Leaflet + OpenStreetMap tiles, no key required) ----
+  map = L.map('map', { zoomControl: true }).setView([25.5541, 84.6644], 13); // Arrah, Bihar default
+
+  const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  });
+
+  const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'
+  });
+
+  const terrainLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)'
+  });
+
+  const lightLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  });
+
+  const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  });
+
+  streetLayer.addTo(map);
+
+  L.control.layers({
+    'Street': streetLayer,
+    'Satellite': satelliteLayer,
+    'Terrain': terrainLayer,
+    'Light': lightLayer,
+    'Dark': darkLayer
+  }, null, { position: 'topright', collapsed: false }).addTo(map);
+
+  polygon = L.polygon([], {
+    color: '#8B3A2F',
+    weight: 3,
+    fillColor: '#B08D3E',
+    fillOpacity: 0.25
+  }).addTo(map);
+
+  map.on('click', (e) => {
+    if(closed) return;
+    addPoint(e.latlng);
+  });
+
+  // ---- Search via Nominatim (OpenStreetMap's free geocoder) ----
+  let searchTimeout = null;
+  $('locateInput').addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    const q = $('locateInput').value.trim();
+    if(q.length < 3){ $('searchResults').style.display = 'none'; return; }
+    searchTimeout = setTimeout(() => runSearch(q), 400);
+  });
+  $('btn-locate').addEventListener('click', () => {
+    const q = $('locateInput').value.trim();
+    if(q) runSearch(q);
+  });
+
+  function runSearch(q){
+    const district = $('f-district').value.trim();
+    const state = $('f-state').value.trim() || 'Bihar';
+    const fullQuery = [q, district, state, 'India'].filter(Boolean).join(', ');
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&q=' + encodeURIComponent(fullQuery);
+
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(r => r.json())
+      .then(results => {
+        const box = $('searchResults');
+        if(!results || !results.length){
+          box.innerHTML = '<div>No matches found.</div>';
+          box.style.display = 'block';
+          return;
+        }
+        box.innerHTML = '';
+        results.forEach(r => {
+          const row = document.createElement('div');
+          row.textContent = r.display_name;
+          row.addEventListener('click', () => {
+            map.setView([parseFloat(r.lat), parseFloat(r.lon)], 16);
+            box.style.display = 'none';
+            $('locateInput').value = r.display_name;
+          });
+          box.appendChild(row);
+        });
+        box.style.display = 'block';
+      })
+      .catch(() => {
+        const box = $('searchResults');
+        box.innerHTML = '<div>Search failed — try again.</div>';
+        box.style.display = 'block';
+      });
+  }
+
+  document.addEventListener('click', (e) => {
+    if(!$('searchResults').contains(e.target) && e.target !== $('locateInput')){
+      $('searchResults').style.display = 'none';
+    }
+  });
+
+  // ---- Boundary drawing ----
+  function addPoint(latlng){
+    path.push(latlng);
+    polygon.setLatLngs(path);
+
+    const marker = L.marker(latlng, {
+      icon: L.divIcon({
+        className: '',
+        html: `<div style="background:#1D2B3A;color:#EDE6D6;border:2px solid #EDE6D6;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,0.4);">${path.length}</div>`,
+        iconSize: [22,22],
+        iconAnchor: [11,11]
+      })
+    }).addTo(map);
+    markers.push(marker);
+
+    $('vertexCount').textContent = path.length + (path.length===1 ? ' corner marked' : ' corners marked');
+    $('btn-undo').disabled = false;
+    $('btn-clear').disabled = false;
+    $('btn-close').disabled = path.length < 3;
+  }
+
+  $('btn-undo').addEventListener('click', () => {
+    if(closed) reopenBoundary();
+    if(path.length === 0) return;
+    path.pop();
+    const m = markers.pop();
+    if(m) map.removeLayer(m);
+    polygon.setLatLngs(path);
+    $('vertexCount').textContent = path.length + (path.length===1 ? ' corner marked' : ' corners marked');
+    $('btn-undo').disabled = path.length === 0;
+    $('btn-clear').disabled = path.length === 0;
+    $('btn-close').disabled = path.length < 3;
+    clearStats();
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    path = [];
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+    polygon.setLatLngs([]);
+    closed = false;
+    $('vertexCount').textContent = '0 corners marked';
+    $('btn-undo').disabled = true;
+    $('btn-clear').disabled = true;
+    $('btn-close').disabled = true;
+    $('btn-close').textContent = 'Close Boundary';
+    clearStats();
+  });
+
+  $('btn-close').addEventListener('click', () => {
+    if(closed){
+      reopenBoundary();
+      return;
+    }
+    if(path.length < 3) return;
+    closed = true;
+    $('btn-close').textContent = 'Reopen Boundary';
+    computeStats();
+  });
+
+  function reopenBoundary(){
+    closed = false;
+    $('btn-close').textContent = 'Close Boundary';
+  }
+
+  function clearStats(){
+    closed = false;
+    $('btn-close').textContent = 'Close Boundary';
+    $('statSqm').textContent = '—';
+    $('statAcre').textContent = '—';
+    $('statDecimal').textContent = '—';
+    $('statHectare').textContent = '—';
+    $('statPerimeter').textContent = '—';
+    $('sidesOutput').innerHTML = 'No boundary drawn yet.';
+    $('sealArea').textContent = '—';
+    $('sealBadge').classList.remove('active');
+  }
+
+  // ---- Auto-show field (demo mode: deterministic pseudo-random polygon per plot number) ----
+  function hashString(str){
+    let h = 2166136261;
+    for(let i=0;i<str.length;i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed){
+    let a = seed;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function destinationPoint(lat, lng, distanceM, bearingDeg){
+    const R = 6371000;
+    const delta = distanceM / R;
+    const theta = toRad(bearingDeg);
+    const phi1 = toRad(lat), lambda1 = toRad(lng);
+    const phi2 = Math.asin(Math.sin(phi1)*Math.cos(delta) + Math.cos(phi1)*Math.sin(delta)*Math.cos(theta));
+    const lambda2 = lambda1 + Math.atan2(
+      Math.sin(theta)*Math.sin(delta)*Math.cos(phi1),
+      Math.cos(delta) - Math.sin(phi1)*Math.sin(phi2)
+    );
+    return { lat: phi2 * 180/Math.PI, lng: lambda2 * 180/Math.PI };
+  }
+
+  function generateFieldPolygon(centerLat, centerLng, seedString){
+    const seed = hashString(seedString);
+    const rng = mulberry32(seed);
+
+    // offset the field a short, deterministic distance from the mauja center
+    const offsetDist = 60 + rng()*280;
+    const offsetBearing = rng()*360;
+    const fc = destinationPoint(centerLat, centerLng, offsetDist, offsetBearing);
+
+    const numVerts = 5 + Math.floor(rng()*4); // 5-8 sided
+    const baseRadius = 22 + rng()*55; // ~ small to medium field
+    const rotation = rng()*360;
+
+    const points = [];
+    for(let i=0;i<numVerts;i++){
+      const angle = rotation + (i * (360/numVerts)) + (rng()*14 - 7);
+      const radius = baseRadius * (0.72 + rng()*0.56);
+      points.push(destinationPoint(fc.lat, fc.lng, radius, angle));
+    }
+    return points;
+  }
+
+  function geocodeMauja(){
+    const mauja = $('f-mauja').value.trim();
+    const district = $('f-district').value.trim();
+    const state = $('f-state').value.trim() || 'Bihar';
+    if(!mauja) return Promise.reject('missing-mauja');
+
+    const q = [mauja, district, state, 'India'].filter(Boolean).join(', ');
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q);
+    return fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(r => r.json())
+      .then(results => {
+        if(!results || !results.length) return Promise.reject('not-found');
+        return { lat: parseFloat(results[0].lat), lng: parseFloat(results[0].lon) };
+      });
+  }
+
+  $('btn-auto-show').addEventListener('click', () => {
+    const statusEl = $('autoShowStatus');
+    const mauja = $('f-mauja').value.trim();
+    const khasra = $('f-khasra').value.trim();
+
+    if(!mauja){
+      statusEl.textContent = 'Enter at least the Mauja / Village name first.';
+      statusEl.style.color = 'var(--seal)';
+      return;
+    }
+    if(!khasra){
+      statusEl.textContent = 'Enter a Khasra / Plot number first.';
+      statusEl.style.color = 'var(--seal)';
+      return;
+    }
+
+    statusEl.textContent = 'Locating mauja…';
+    statusEl.style.color = 'var(--ink-soft)';
+    $('btn-auto-show').disabled = true;
+
+    geocodeMauja().then(center => {
+      map.setView([center.lat, center.lng], 17);
+
+      const seedStr = [$('f-state').value, $('f-district').value, mauja, $('f-khata').value, khasra].join('|');
+      const generated = generateFieldPolygon(center.lat, center.lng, seedStr);
+
+      // clear any existing boundary
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      path = generated.map(p => L.latLng(p.lat, p.lng));
+      polygon.setLatLngs(path);
+
+      path.forEach((latlng, i) => {
+        const marker = L.marker(latlng, {
+          icon: L.divIcon({
+            className: '',
+            html: `<div style="background:#1D2B3A;color:#EDE6D6;border:2px solid #EDE6D6;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,0.4);">${i+1}</div>`,
+            iconSize: [22,22],
+            iconAnchor: [11,11]
+          })
+        }).addTo(map);
+        markers.push(marker);
+      });
+
+      closed = true;
+      $('btn-undo').disabled = false;
+      $('btn-clear').disabled = false;
+      $('btn-close').disabled = false;
+      $('btn-close').textContent = 'Reopen Boundary';
+      $('vertexCount').textContent = path.length + ' corners marked';
+
+      computeStats();
+      statusEl.textContent = 'Field shown (simulated demo boundary).';
+      statusEl.style.color = 'var(--survey-green)';
+      $('btn-auto-show').disabled = false;
+    }).catch(() => {
+      statusEl.textContent = 'Could not locate that mauja — check the spelling or add district/state.';
+      statusEl.style.color = 'var(--seal)';
+      $('btn-auto-show').disabled = false;
+    });
+  });
+
+  // ---- Geometry helpers (haversine distance + equirectangular-projected shoelace area) ----
+  function toRad(deg){ return deg * Math.PI / 180; }
+
+  function haversineDistance(a, b){
+    const R = 6371000; // meters
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const lat1 = toRad(a.lat), lat2 = toRad(b.lat);
+    const h = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLng/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function polygonAreaSqm(points){
+    // Project to local meters around centroid (equirectangular approx — fine for plot-scale areas)
+    const R = 6371000;
+    const latAvg = points.reduce((s,p) => s + p.lat, 0) / points.length;
+    const latAvgRad = toRad(latAvg);
+    const projected = points.map(p => ({
+      x: toRad(p.lng) * R * Math.cos(latAvgRad),
+      y: toRad(p.lat) * R
+    }));
+    let area = 0;
+    for(let i=0;i<projected.length;i++){
+      const a = projected[i];
+      const b = projected[(i+1) % projected.length];
+      area += (a.x * b.y - b.x * a.y);
+    }
+    return Math.abs(area / 2);
+  }
+
+  function computeStats(){
+    const areaSqm = polygonAreaSqm(path);
+    let perimeter = 0;
+    const sideLengths = [];
+    for(let i=0;i<path.length;i++){
+      const a = path[i];
+      const b = path[(i+1) % path.length];
+      const d = haversineDistance(a,b);
+      perimeter += d;
+      sideLengths.push(d);
+    }
+
+    const acre = areaSqm / 4046.86;
+    const decimal = acre * 100; // 1 acre = 100 decimal, standard Bihar unit
+    const hectare = areaSqm / 10000;
+
+    $('statSqm').textContent = areaSqm.toFixed(1);
+    $('statAcre').textContent = acre.toFixed(3);
+    $('statDecimal').textContent = decimal.toFixed(2);
+    $('statHectare').textContent = hectare.toFixed(4);
+    $('statPerimeter').textContent = perimeter.toFixed(1) + ' m';
+
+    $('sealArea').textContent = decimal.toFixed(1);
+    $('sealBadge').classList.add('active');
+
+    let rows = '';
+    sideLengths.forEach((len, i) => {
+      const fromN = i+1;
+      const toN = (i+2) > path.length ? 1 : i+2;
+      rows += `<div class="side-row"><span>${fromN} → ${toN}</span><span>${len.toFixed(1)} m</span></div>`;
+    });
+    $('sidesOutput').innerHTML = rows;
+  }
+</script>
+
+</body>
+</html>
